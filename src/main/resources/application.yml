@@ -29,3 +29,8 @@ management:
     web:
       exposure:
         include: '*'
+
+security:
+  jwt:
+    secret: ${JWT_SECRET:change-this-development-secret-key-32-characters-minimum}
+    expiration-ms: ${JWT_EXPIRATION_MS:3600000}
