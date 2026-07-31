@@ -9,6 +9,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import java.util.Optional;
@@ -28,6 +29,8 @@ public class UserServiceTest {
     private UserRepository userRepository;
     @Mock
     private PasswordEncoder passwordEncoder;
+    @Mock
+    private JwtService jwtService;
     @InjectMocks
     private UserService userService;
 
@@ -74,5 +77,40 @@ public class UserServiceTest {
         ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(userCaptor.capture());
         assertThat(userCaptor.getValue()).isEqualTo(user);
+    }
+
+    @Test
+    public void test_login_returns_jwt_for_valid_credentials() {
+        User user = new User();
+        user.setLogin(LOGIN);
+        user.setPassword("encoded-password");
+        when(userRepository.findByLogin(LOGIN)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, "encoded-password")).thenReturn(true);
+        when(jwtService.generateToken(user)).thenReturn("jwt-token");
+
+        String token = userService.login(LOGIN, PASSWORD);
+
+        assertThat(token).isEqualTo("jwt-token");
+        verify(jwtService).generateToken(user);
+    }
+
+    @Test
+    public void test_login_rejects_invalid_password() {
+        User user = new User();
+        user.setLogin(LOGIN);
+        user.setPassword("encoded-password");
+        when(userRepository.findByLogin(LOGIN)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, "encoded-password")).thenReturn(false);
+
+        Assertions.assertThrows(BadCredentialsException.class,
+                () -> userService.login(LOGIN, PASSWORD));
+    }
+
+    @Test
+    public void test_login_rejects_unknown_user() {
+        when(userRepository.findByLogin(LOGIN)).thenReturn(Optional.empty());
+
+        Assertions.assertThrows(BadCredentialsException.class,
+                () -> userService.login(LOGIN, PASSWORD));
     }
 }
