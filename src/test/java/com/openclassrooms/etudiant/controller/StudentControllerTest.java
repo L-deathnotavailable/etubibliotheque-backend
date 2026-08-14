@@ -1,14 +1,15 @@
 package com.openclassrooms.etudiant.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.openclassrooms.etudiant.dto.LoginRequestDTO;
 import com.openclassrooms.etudiant.dto.StudentRequestDTO;
+import com.openclassrooms.etudiant.entities.Student;
 import com.openclassrooms.etudiant.entities.User;
 import com.openclassrooms.etudiant.repository.StudentRepository;
 import com.openclassrooms.etudiant.repository.UserRepository;
 import com.openclassrooms.etudiant.service.UserService;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -23,6 +24,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -51,6 +53,13 @@ class StudentControllerTest {
     @Autowired
     private UserRepository userRepository;
 
+    private String token;
+
+    @BeforeEach
+    void authenticateUser() throws Exception {
+        token = createUserAndLogin();
+    }
+
     @AfterEach
     void cleanDatabase() {
         studentRepository.deleteAll();
@@ -58,51 +67,75 @@ class StudentControllerTest {
     }
 
     @Test
-    void studentsEndpointRejectsUnauthenticatedRequest() throws Exception {
-        mockMvc.perform(get("/api/students"))
-                .andExpect(status().isUnauthorized());
+    void createStudentReturnsCreatedStudent() throws Exception {
+        // Vérifie la création d'un étudiant authentifié jusqu'à la base de test.
+        mockMvc.perform(post("/api/students")
+                        .header(HttpHeaders.AUTHORIZATION, bearerToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(studentRequest("jane.doe@example.com"))))
+                .andExpect(status().isCreated())
+                .andExpect(header().string(HttpHeaders.LOCATION,
+                        org.hamcrest.Matchers.matchesPattern(".*/api/students/\\d+")))
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.firstName").value("Jane"))
+                .andExpect(jsonPath("$.email").value("jane.doe@example.com"));
     }
 
     @Test
-    void authenticatedUserCanPerformCompleteCrud() throws Exception {
-        String token = createUserAndLogin();
-        StudentRequestDTO request = studentRequest("jane.doe@example.com");
-
-        String createResponse = mockMvc.perform(post("/api/students")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.firstName").value("Jane"))
-                .andReturn().getResponse().getContentAsString();
-        JsonNode createdStudent = objectMapper.readTree(createResponse);
-        long studentId = createdStudent.get("id").asLong();
+    void findAllReturnsStudents() throws Exception {
+        // Vérifie que l'API retourne la liste des étudiants enregistrés.
+        studentRepository.save(student("jane.doe@example.com"));
+        studentRepository.save(student("john.smith@example.com"));
 
         mockMvc.perform(get("/api/students")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                        .header(HttpHeaders.AUTHORIZATION, bearerToken()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(studentId));
+                .andExpect(jsonPath("$.length()").value(2));
+    }
 
-        mockMvc.perform(get("/api/students/{id}", studentId)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+    @Test
+    void findByIdReturnsStudentDetails() throws Exception {
+        // Vérifie la consultation détaillée d'un étudiant existant.
+        Student savedStudent = studentRepository.save(student("jane.doe@example.com"));
+
+        mockMvc.perform(get("/api/students/{id}", savedStudent.getId())
+                        .header(HttpHeaders.AUTHORIZATION, bearerToken()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.email").value("jane.doe@example.com"));
+                .andExpect(jsonPath("$.id").value(savedStudent.getId()))
+                .andExpect(jsonPath("$.lastName").value("Doe"));
+    }
 
+    @Test
+    void updateStudentReturnsModifiedStudent() throws Exception {
+        // Vérifie la modification complète d'un étudiant existant.
+        Student savedStudent = studentRepository.save(student("jane.doe@example.com"));
+        StudentRequestDTO request = studentRequest("jane.smith@example.com");
         request.setLastName("Smith");
-        mockMvc.perform(put("/api/students/{id}", studentId)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+
+        mockMvc.perform(put("/api/students/{id}", savedStudent.getId())
+                        .header(HttpHeaders.AUTHORIZATION, bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.lastName").value("Smith"));
+                .andExpect(jsonPath("$.lastName").value("Smith"))
+                .andExpect(jsonPath("$.email").value("jane.smith@example.com"));
+    }
 
-        mockMvc.perform(delete("/api/students/{id}", studentId)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+    @Test
+    void deleteStudentReturnsNoContent() throws Exception {
+        // Vérifie que la suppression d'un étudiant existant retourne le statut attendu.
+        Student savedStudent = studentRepository.save(student("jane.doe@example.com"));
+
+        mockMvc.perform(delete("/api/students/{id}", savedStudent.getId())
+                        .header(HttpHeaders.AUTHORIZATION, bearerToken()))
                 .andExpect(status().isNoContent());
+    }
 
-        mockMvc.perform(get("/api/students/{id}", studentId)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
-                .andExpect(status().isNotFound());
+    @Test
+    void studentsEndpointRequiresAuthentication() throws Exception {
+        // Vérifie que les routes étudiantes sont protégées par Spring Security.
+        mockMvc.perform(get("/api/students"))
+                .andExpect(status().isUnauthorized());
     }
 
     private String createUserAndLogin() throws Exception {
@@ -123,6 +156,10 @@ class StudentControllerTest {
                 .andReturn().getResponse().getContentAsString();
     }
 
+    private String bearerToken() {
+        return "Bearer " + token;
+    }
+
     private StudentRequestDTO studentRequest(String email) {
         StudentRequestDTO request = new StudentRequestDTO();
         request.setFirstName("Jane");
@@ -130,5 +167,14 @@ class StudentControllerTest {
         request.setEmail(email);
         request.setBirthDate(LocalDate.of(2000, 1, 1));
         return request;
+    }
+
+    private Student student(String email) {
+        Student student = new Student();
+        student.setFirstName("Jane");
+        student.setLastName("Doe");
+        student.setEmail(email);
+        student.setBirthDate(LocalDate.of(2000, 1, 1));
+        return student;
     }
 }

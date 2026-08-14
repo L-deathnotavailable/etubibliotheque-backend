@@ -17,6 +17,7 @@ class JwtServiceTest {
 
     @Test
     void generateTokenCreatesSignedTokenForUser() {
+        // Vérifie qu'un token généré contient bien l'identité de l'utilisateur et une expiration.
         JwtService jwtService = new JwtService(SECRET, 3_600_000);
         UserDetails user = User.withUsername("login")
                 .password("password")
@@ -32,5 +33,33 @@ class JwtServiceTest {
                 .getPayload();
         assertThat(claims.getSubject()).isEqualTo("login");
         assertThat(claims.getExpiration()).isAfter(claims.getIssuedAt());
+    }
+
+    @Test
+    void extractUsernameReturnsTokenSubject() {
+        // Vérifie que le login peut être relu depuis un token signé par le service.
+        JwtService jwtService = new JwtService(SECRET, 3_600_000);
+        UserDetails user = User.withUsername("john.doe")
+                .password("password")
+                .authorities("USER")
+                .build();
+
+        String token = jwtService.generateToken(user);
+
+        assertThat(jwtService.extractUsername(token)).isEqualTo("john.doe");
+    }
+
+    @Test
+    void isTokenValidReturnsTrueForExpectedUser() {
+        // Vérifie qu'un token encore valide est accepté pour son propriétaire.
+        JwtService jwtService = new JwtService(SECRET, 3_600_000);
+        UserDetails user = User.withUsername("john.doe")
+                .password("password")
+                .authorities("USER")
+                .build();
+
+        String token = jwtService.generateToken(user);
+
+        assertThat(jwtService.isTokenValid(token, user)).isTrue();
     }
 }

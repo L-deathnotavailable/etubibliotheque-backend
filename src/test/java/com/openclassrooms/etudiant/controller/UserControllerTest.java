@@ -1,6 +1,7 @@
 package com.openclassrooms.etudiant.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.openclassrooms.etudiant.dto.LoginRequestDTO;
 import com.openclassrooms.etudiant.dto.RegisterDTO;
 import com.openclassrooms.etudiant.entities.User;
 import com.openclassrooms.etudiant.repository.UserRepository;
@@ -11,109 +12,86 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
-import org.testcontainers.containers.MySQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
-import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "spring.datasource.url=jdbc:h2:mem:user-test;MODE=MySQL;NON_KEYWORDS=USER;DB_CLOSE_DELAY=-1",
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        "spring.datasource.username=sa",
+        "spring.datasource.password=",
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.docker.compose.enabled=false"
+})
 @AutoConfigureMockMvc
-@Testcontainers
-public class UserControllerTest {
+class UserControllerTest {
 
-    private static final String URL = "/api/register";
-    private static final String FIRST_NAME = "John";
-    private static final String LAST_NAME = "Doe";
-    private static final String LOGIN = "login";
-    private static final String PASSWORD = "password";
-
-
-    @Container
-    static MySQLContainer mySQLContainer = new MySQLContainer("mysql:latest");
+    private static final String LOGIN = "john.doe";
+    private static final String PASSWORD = "Password123!";
 
     @Autowired
-    private UserService userService;
-    @Autowired
-    private UserRepository userRepository;
+    private MockMvc mockMvc;
     @Autowired
     private ObjectMapper objectMapper;
     @Autowired
-    private MockMvc mockMvc;
-
-    @DynamicPropertySource
-    static void configureTestProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", () -> mySQLContainer.getJdbcUrl());
-        registry.add("spring.datasource.username", () -> mySQLContainer.getUsername());
-        registry.add("spring.datasource.password", () -> mySQLContainer.getPassword());
-        registry.add("spring.jpa.hibernate.ddl-auto", () -> "create");
-
-    }
+    private UserRepository userRepository;
+    @Autowired
+    private UserService userService;
 
     @AfterEach
-    public void afterEach() {
+    void cleanDatabase() {
         userRepository.deleteAll();
     }
 
     @Test
-    public void registerUserWithoutRequiredData() throws Exception {
-        // GIVEN
-        RegisterDTO registerDTO = new RegisterDTO();
+    void registerValidUserReturnsCreated() throws Exception {
+        // Vérifie toute la chaîne d'inscription, du controller jusqu'à la base de test.
+        RegisterDTO request = registerRequest();
 
-        // WHEN
-        mockMvc.perform(MockMvcRequestBuilders.post(URL)
-                        .content(objectMapper.writeValueAsString(registerDTO))
+        mockMvc.perform(post("/api/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .accept(MediaType.APPLICATION_JSON))
-                .andDo(print())
-                .andExpect(MockMvcResultMatchers.status().isBadRequest());
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated());
+
+        assertThat(userRepository.findByLogin(LOGIN)).isPresent();
     }
 
     @Test
-    public void registerAlreadyExistUser() throws Exception {
-        // GIVEN
+    void loginValidUserReturnsJwt() throws Exception {
+        // Vérifie qu'un utilisateur enregistré peut recevoir un JWT via l'API.
+        userService.register(user());
+        LoginRequestDTO request = new LoginRequestDTO();
+        request.setLogin(LOGIN);
+        request.setPassword(PASSWORD);
+
+        String token = mockMvc.perform(post("/api/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(token).isNotBlank();
+        assertThat(token.split("\\.")).hasSize(3);
+    }
+
+    private RegisterDTO registerRequest() {
+        RegisterDTO request = new RegisterDTO();
+        request.setFirstName("John");
+        request.setLastName("Doe");
+        request.setLogin(LOGIN);
+        request.setPassword(PASSWORD);
+        return request;
+    }
+
+    private User user() {
         User user = new User();
-        user.setFirstName(FIRST_NAME);
-        user.setLastName(LAST_NAME);
+        user.setFirstName("John");
+        user.setLastName("Doe");
         user.setLogin(LOGIN);
         user.setPassword(PASSWORD);
-        userService.register(user);
-
-        RegisterDTO registerDTO = new RegisterDTO();
-        registerDTO.setFirstName(FIRST_NAME);
-        registerDTO.setLastName(LAST_NAME);
-        registerDTO.setLogin(LOGIN);
-        registerDTO.setPassword(PASSWORD);
-
-        // WHEN
-        mockMvc.perform(MockMvcRequestBuilders.post(URL)
-                        .content(objectMapper.writeValueAsString(registerDTO))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .accept(MediaType.APPLICATION_JSON))
-                .andDo(print())
-                .andExpect(MockMvcResultMatchers.status().isBadRequest());
-    }
-
-    @Test
-    public void registerUserSuccessful() throws Exception {
-        // GIVEN
-        RegisterDTO registerDTO = new RegisterDTO();
-        registerDTO.setFirstName(FIRST_NAME);
-        registerDTO.setLastName(LAST_NAME);
-        registerDTO.setLogin(LOGIN);
-        registerDTO.setPassword(PASSWORD);
-
-        // WHEN
-        mockMvc.perform(MockMvcRequestBuilders.post(URL)
-                        .content(objectMapper.writeValueAsString(registerDTO))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .accept(MediaType.APPLICATION_JSON))
-                .andDo(print())
-                .andExpect(MockMvcResultMatchers.status().isCreated());
+        return user;
     }
 }

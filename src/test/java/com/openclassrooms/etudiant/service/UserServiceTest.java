@@ -10,7 +10,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
 
@@ -19,8 +19,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-@ExtendWith(SpringExtension.class)
-public class UserServiceTest {
+@ExtendWith(MockitoExtension.class)
+class UserServiceTest {
     private static final String FIRST_NAME = "John";
     private static final String LAST_NAME = "Doe";
     private static final String LOGIN = "LOGIN";
@@ -36,32 +36,28 @@ public class UserServiceTest {
 
     @Test
     public void test_create_null_user_throws_IllegalArgumentException() {
-        // GIVEN
-
-        // THEN
+        // Vérifie que le service refuse une inscription sans utilisateur.
         Assertions.assertThrows(IllegalArgumentException.class,
                 () -> userService.register(null));
     }
 
     @Test
     public void test_create_already_exist_user_throws_IllegalArgumentException() {
-        // GIVEN
+        // Vérifie qu'un login déjà enregistré n'est pas accepté.
         User user = new User();
         user.setFirstName(FIRST_NAME);
         user.setLastName(LAST_NAME);
         user.setLogin(LOGIN);
         user.setPassword(PASSWORD);
-        when(passwordEncoder.encode(PASSWORD)).thenReturn(PASSWORD);
         when(userRepository.findByLogin(any())).thenReturn(Optional.of(user));
 
-        // THEN
         Assertions.assertThrows(IllegalArgumentException.class,
                 () -> userService.register(user));
     }
 
     @Test
     public void test_create_user() {
-        // GIVEN
+        // Vérifie que le mot de passe est encodé avant l'enregistrement.
         User user = new User();
         user.setFirstName(FIRST_NAME);
         user.setLastName(LAST_NAME);
@@ -70,17 +66,17 @@ public class UserServiceTest {
         when(passwordEncoder.encode(PASSWORD)).thenReturn(PASSWORD);
         when(userRepository.findByLogin(any())).thenReturn(Optional.empty());
 
-        // WHEN
         userService.register(user);
 
-        // THEN
         ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(userCaptor.capture());
         assertThat(userCaptor.getValue()).isEqualTo(user);
+        assertThat(userCaptor.getValue().getPassword()).isEqualTo(PASSWORD);
     }
 
     @Test
     public void test_login_returns_jwt_for_valid_credentials() {
+        // Vérifie qu'une authentification valide retourne le JWT généré.
         User user = new User();
         user.setLogin(LOGIN);
         user.setPassword("encoded-password");
@@ -96,6 +92,7 @@ public class UserServiceTest {
 
     @Test
     public void test_login_rejects_invalid_password() {
+        // Vérifie qu'un mot de passe invalide ne permet pas l'authentification.
         User user = new User();
         user.setLogin(LOGIN);
         user.setPassword("encoded-password");
@@ -108,6 +105,7 @@ public class UserServiceTest {
 
     @Test
     public void test_login_rejects_unknown_user() {
+        // Vérifie qu'un login inconnu ne permet pas l'authentification.
         when(userRepository.findByLogin(LOGIN)).thenReturn(Optional.empty());
 
         Assertions.assertThrows(BadCredentialsException.class,

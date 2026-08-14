@@ -33,6 +33,7 @@ class StudentServiceTest {
 
     @Test
     void createReturnsCreatedStudent() {
+        // Vérifie la création et la conversion de l'étudiant enregistré en DTO.
         StudentRequestDTO request = request("jane.doe@example.com");
         Student student = student(1L, request.getEmail());
         StudentResponseDTO response = response(1L, request.getEmail());
@@ -48,6 +49,7 @@ class StudentServiceTest {
 
     @Test
     void createRejectsDuplicateEmail() {
+        // Vérifie qu'une adresse déjà utilisée n'est pas acceptée à la création.
         StudentRequestDTO request = request("jane.doe@example.com");
         when(studentRepository.existsByEmailIgnoreCase(request.getEmail())).thenReturn(true);
 
@@ -58,6 +60,7 @@ class StudentServiceTest {
 
     @Test
     void findAllReturnsMappedStudents() {
+        // Vérifie que la liste issue du repository est convertie en DTO.
         List<Student> students = List.of(student(1L, "jane.doe@example.com"));
         List<StudentResponseDTO> responses = List.of(response(1L, "jane.doe@example.com"));
         when(studentRepository.findAll()).thenReturn(students);
@@ -68,6 +71,7 @@ class StudentServiceTest {
 
     @Test
     void findByIdRejectsUnknownStudent() {
+        // Vérifie le résultat lorsque l'identifiant demandé n'existe pas.
         when(studentRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> studentService.findById(99L))
@@ -76,7 +80,21 @@ class StudentServiceTest {
     }
 
     @Test
+    void findByIdReturnsMappedStudent() {
+        // Vérifie la consultation d'un étudiant existant.
+        Student student = student(1L, "jane.doe@example.com");
+        StudentResponseDTO response = response(1L, student.getEmail());
+        when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
+        when(studentDtoMapper.toResponseDTO(student)).thenReturn(response);
+
+        StudentResponseDTO result = studentService.findById(1L);
+
+        assertThat(result).isEqualTo(response);
+    }
+
+    @Test
     void updateChangesAndReturnsStudent() {
+        // Vérifie la modification d'un étudiant avec une adresse disponible.
         StudentRequestDTO request = request("new.email@example.com");
         Student student = student(1L, "old.email@example.com");
         StudentResponseDTO response = response(1L, request.getEmail());
@@ -93,6 +111,7 @@ class StudentServiceTest {
 
     @Test
     void deleteRemovesExistingStudent() {
+        // Vérifie la suppression d'un étudiant existant.
         Student student = student(1L, "jane.doe@example.com");
         when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
 
