@@ -1,131 +1,140 @@
-# MS etudiant-backend
+# EduBibliothèque — Back-end
 
-Backend qui gère les APIs des utilisateurs de la bibliothèque et les CRUD des étudiants.
+API REST de l'application EduBibliothèque. Elle permet de créer et d'authentifier un utilisateur, puis de gérer les étudiants de la bibliothèque avec des routes CRUD sécurisées par JWT.
 
-## Configuration du backend
+## Technologies
 
-    - name: etudiant-backend
-    - port: 8080
+- Java 21
+- Spring Boot 3.5.5
+- Spring Web, Spring Data JPA et Spring Security
+- MySQL et Docker Compose
+- JWT (`jjwt`)
+- Lombok et MapStruct
+- JUnit 5, Mockito et H2 pour les tests
+- JaCoCo pour la couverture de code
 
-## Pré-requis pour le bon fonctionnement du service :
+## Prérequis
 
-    -> JDK 21
-    -> Docker
-    -> Docker Compose
-    -> Maven 3.9.3 (https://archive.apache.org/dist/maven/maven-3/3.9.3/binaries/) ou plus
+- JDK 21
+- Docker Desktop avec Docker Compose
 
-## Démarrage du backend
-Pour démarrer le projet backend, il faut : 
-- avoir démarré Docker-Desktop sur votre poste de travail local.
-- dans une console, se placer à la racine du projet et exécuter la commande Maven suivante :
-```
-mvn spring-boot:run
-```
+Le Maven Wrapper est fourni avec le projet : il n'est donc pas nécessaire d'installer Maven séparément.
 
-Cette commande va : 
- - initialiser le container Docker qui contient la base de données 
- - lancer le serveur du backend et le connecter à la base de données précédemment créée
+## Configuration
 
-Les traces logs devraient ressemblées à ceci : 
-```
-.   ____          _            __ _ _
-/\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
-( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
-\\/  ___)| |_)| | | | | || (_| |  ) ) ) )
-'  |____| .__|_| |_|_| |_\__, | / / / /
-=========|_|==============|___/=/_/_/_/
+Créer un fichier `.env` à la racine du projet s'il n'existe pas, puis renseigner les variables suivantes :
 
-:: Spring Boot ::                (v3.5.5)
-
-[etudiant-backend] [           main] c.o.etudiant.EtudiantBackendApplication  : Starting EtudiantBackendApplication using Java 21.0.3 with PID 6964
-[etudiant-backend] [           main] c.o.etudiant.EtudiantBackendApplication  : No active profile set, falling back to 1 default profile: "default"
-[etudiant-backend] [           main] .s.b.d.c.l.DockerComposeLifecycleManager : Using Docker Compose file ******etudiant-backend\compose.yaml*****
-[etudiant-backend] [utReader-stderr] o.s.boot.docker.compose.core.DockerCli   :  Container etudiant-backend-mysql-1  Created
-[etudiant-backend] [utReader-stderr] o.s.boot.docker.compose.core.DockerCli   :  Container etudiant-backend-mysql-1  Starting
-[etudiant-backend] [utReader-stderr] o.s.boot.docker.compose.core.DockerCli   :  Container etudiant-backend-mysql-1  Started
-[etudiant-backend] [utReader-stderr] o.s.boot.docker.compose.core.DockerCli   :  Container etudiant-backend-mysql-1  Waiting
-[etudiant-backend] [utReader-stderr] o.s.boot.docker.compose.core.DockerCli   :  Container etudiant-backend-mysql-1  Healthy
-[etudiant-backend] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
-[etudiant-backend] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 39 ms. Found 1 JPA repository interface.
-[etudiant-backend] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8080 (http)
-[etudiant-backend] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
-[etudiant-backend] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.44]
-[etudiant-backend] [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
-[etudiant-backend] [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1354 ms
-[etudiant-backend] [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
-[etudiant-backend] [           main] org.hibernate.Version                    : HHH000412: Hibernate ORM core version 6.6.26.Final
-[etudiant-backend] [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
-[etudiant-backend] [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
-[etudiant-backend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
-[etudiant-backend] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@4db16677
-[etudiant-backend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
-[etudiant-backend] [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
-[etudiant-backend] [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
-[etudiant-backend] [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
-[etudiant-backend] [           main] JpaBaseConfiguration$JpaWebConfiguration : spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
-[etudiant-backend] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint beneath base path '/actuator'
-[etudiant-backend] [           main] eAuthenticationProviderManagerConfigurer : Global AuthenticationManager configured with AuthenticationProvider bean with name authenticationProvider
-[etudiant-backend] [           main] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with an AuthenticationProvider bean. UserDetailsService beans w
-ill not be used by Spring Security for automatically configuring username/password login. Consider removing the AuthenticationProvider bean. Alternatively, consider using the UserDetailsService in a manually instantiated DaoAuth
-enticationProvider. If the current configuration is intentional, to turn off this warning, increase the logging level of 'org.springframework.security.config.annotation.authentication.configuration.InitializeUserDetailsBeanManagerConfigurer' to ERROR
-[etudiant-backend] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8080 (http) with context path '/'
-[etudiant-backend] [           main] c.o.etudiant.EtudiantBackendApplication  : Started EtudiantBackendApplication in 10.27 seconds (process running for 10.642)
+```dotenv
+DB_HOST=localhost
+DB_PORT=3306
+DB_NAME=etudiant_db
+DB_USER=etudiant_db
+DB_PASSWORD=mot_de_passe
+JWT_SECRET=une-cle-secrete-d-au-moins-32-caracteres
+JWT_EXPIRATION_MS=3600000
 ```
 
-Sur Docker-Desktop, vous devriez voir apparaître un container MySQL qui correspond au projet.
+`JWT_SECRET` et `JWT_EXPIRATION_MS` sont facultatives en développement, car des valeurs par défaut sont définies dans `application.yml`. Une clé spécifique doit cependant être utilisée hors environnement local.
 
-![1-docker-desktop](pictures/1-docker-desktop.png)
+## Lancement
 
-Vous pouvez vous connecter à la base de données et vérifier que la table ```user``` a été créée automatiquement.
-Pour cela, cliquez sur le lien `mysql-1` ce qui vous amènera sur la vue complète de la base de données. 
-Dans l'onglet ```Exec```, il faut : 
+1. Démarrer Docker Desktop.
+2. Depuis la racine du projet, lancer l'application :
 
-1. se connecter à la base de données. Tapez la commande ci-dessous
-
-    ```
-    mysql -u etudiant_db -p
-    ```
-   L'invite de commande demandera le mot de passe. Il est identique au nom d'utilisateur, c'est-à-dire ```etudiant_db```.
-
-
-2. Se connecter au schéma de base de données `etudiant_db`. Dans l'invite de commande, tapez la commande ci-dessous :
-
-    ```
-    use etudiant_db;
-    ```
-  
-3. Vérifier que la table `user` existe (elle est néanmoins vide pour le moment).
-
-    ```
-    select * from user;
-    ```
-    Le résultat devrait être : `Empty set (0.00 sec)`
-
-La capture d'écran ci-dessous résume les étapes précédentes : 
-
-![2-docker-desktop-bdd](pictures/2-docker-desktop-bdd.png)
-
-
-## Exécution des tests
-Pour exécuter les tests Junit, il faut :
-- avoir démarré Docker-Desktop sur votre poste de travail local. Cette étape est nécessaire car les tests d'intégration auront besoin de Docker pour créer des bases de données temporaires de test.
-- dans une console, se placer à la racine du projet et exécuter la commande Maven suivante :
-
-```
-mvn clean test
+```powershell
+.\mvnw.cmd spring-boot:run
 ```
 
-## Fonctionnalités portées
+Spring Boot lance le conteneur MySQL décrit dans `compose.yaml`. L'API est ensuite accessible sur `http://localhost:8080`.
 
-    - API de création d'un utilisateur (agent de la bibliothèque)
-    - API d'authentification d'un utilisateur (à faire)
-    - APIs CRUD des étudiants de la bibliothèque (à faire)
+## API
 
+### Routes publiques
 
-## Écrans ou blocs concernés
-    - Ecran xxx
-    - Ecran xxx
-    - Ecran xxx
+| Méthode | Route | Description |
+|---|---|---|
+| `POST` | `/api/register` | Créer un utilisateur |
+| `POST` | `/api/login` | S'authentifier et recevoir un token JWT |
 
+Exemple d'inscription :
 
+```json
+{
+  "firstName": "Sammy",
+  "lastName": "Doo",
+  "login": "sammy",
+  "password": "password"
+}
+```
+
+Exemple de connexion :
+
+```json
+{
+  "login": "sammy",
+  "password": "password"
+}
+```
+
+Lorsque l'authentification réussit, `/api/login` renvoie le token JWT sous forme de texte.
+
+### Routes étudiants protégées
+
+| Méthode | Route | Description |
+|---|---|---|
+| `POST` | `/api/students` | Ajouter un étudiant |
+| `GET` | `/api/students` | Consulter tous les étudiants |
+| `GET` | `/api/students/{id}` | Consulter un étudiant |
+| `PUT` | `/api/students/{id}` | Modifier un étudiant |
+| `DELETE` | `/api/students/{id}` | Supprimer un étudiant |
+
+Ces routes nécessitent le token obtenu à la connexion :
+
+```http
+Authorization: Bearer <token-jwt>
+```
+
+Corps attendu pour la création et la modification d'un étudiant :
+
+```json
+{
+  "firstName": "Sammy",
+  "lastName": "Doo",
+  "email": "sammy@example.com",
+  "birthDate": "2000-02-20"
+}
+```
+
+La date doit respecter le format ISO `AAAA-MM-JJ` et être antérieure à la date actuelle.
+
+## Architecture
+
+Le projet suit une organisation en couches :
+
+- `controller` : réception des requêtes et envoi des réponses HTTP ;
+- `service` : règles métier, authentification et génération du JWT ;
+- `repository` : accès aux données avec Spring Data JPA ;
+- `dto` : objets échangés avec l'API ;
+- `mapper` : conversion entre entités et DTO ;
+- `configuration/security` : configuration Spring Security et filtre JWT.
+
+Les entités ne sont pas exposées directement par les controllers.
+
+## Tests et couverture
+
+Exécuter tous les tests unitaires et d'intégration :
+
+```powershell
+.\mvnw.cmd clean test
+```
+
+Exécuter les tests, générer le rapport JaCoCo et vérifier le seuil minimal de 80 % :
+
+```powershell
+.\mvnw.cmd clean verify
+```
+
+Le rapport HTML est généré dans `target/site/jacoco/index.html`.
+
+Les tests de services utilisent JUnit et Mockito. Les tests de controllers couvrent la chaîne HTTP jusqu'à une base H2 configurée en mode de compatibilité MySQL, ce qui permet de les exécuter sans dépendre du conteneur de développement.
 
